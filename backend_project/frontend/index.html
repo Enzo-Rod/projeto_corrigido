@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="SecureWatch — Monitoramento de segurança web em tempo real. Analise vulnerabilidades, headers HTTP e score de segurança do seu site." />
+  <title>SecureWatch · Security Monitor</title>
+
+  <!-- Google Fonts: Orbitron + Rajdhani + Space Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<!-- Background layers -->
+<div class="bg-grid-overlay"  aria-hidden="true"></div>
+<div class="bg-scanline"      aria-hidden="true"></div>
+<div class="bg-ambient"       aria-hidden="true"></div>
+
+<!-- Toast container -->
+<div class="toast-container" role="status" aria-live="polite"></div>
+
+<!-- ════════════════════════════════════════════════════════════
+     LOADING OVERLAY
+     ════════════════════════════════════════════════════════════ -->
+<div id="loading-overlay" role="dialog" aria-modal="true" aria-label="Analisando domínio">
+  <div class="loader-ring-container" aria-hidden="true">
+    <div class="loader-ring loader-ring-1"></div>
+    <div class="loader-ring loader-ring-2"></div>
+    <div class="loader-ring loader-ring-3"></div>
+    <div class="loader-center">SCAN</div>
+  </div>
+
+  <p class="loader-label">Analisando <span id="loader-domain" style="color:var(--cyan)"></span></p>
+
+  <div class="loader-steps" aria-label="Progresso da análise">
+    <div class="loader-step" data-step="0">
+      <span class="loader-step-indicator"></span>
+      Resolvendo DNS...
+    </div>
+    <div class="loader-step" data-step="1">
+      <span class="loader-step-indicator"></span>
+      Verificando certificado SSL/TLS...
+    </div>
+    <div class="loader-step" data-step="2">
+      <span class="loader-step-indicator"></span>
+      Testando cabeçalhos HTTP...
+    </div>
+    <div class="loader-step" data-step="3">
+      <span class="loader-step-indicator"></span>
+      Detectando tecnologias...
+    </div>
+    <div class="loader-step" data-step="4">
+      <span class="loader-step-indicator"></span>
+      Verificando portas abertas...
+    </div>
+    <div class="loader-step" data-step="5">
+      <span class="loader-step-indicator"></span>
+      Analisando vulnerabilidades...
+    </div>
+    <div class="loader-step" data-step="6">
+      <span class="loader-step-indicator"></span>
+      Calculando score de segurança...
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     MODAL — COMO CORRIGIR
+     ════════════════════════════════════════════════════════════ -->
+<div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <button class="modal-close" id="modal-close" aria-label="Fechar">
+      <svg aria-hidden="true"><use href="assets/icons.svg#icon-close"/></svg>
+    </button>
+
+    <div class="modal-header">
+      <div class="modal-header-icon" id="modal-header-icon">
+        <svg aria-hidden="true"><use href="assets/icons.svg#icon-alert"/></svg>
+      </div>
+      <div>
+        <div class="modal-title" id="modal-title">Título da Vulnerabilidade</div>
+        <div class="modal-subtitle" id="modal-subtitle">Análise de segurança · SecureWatch</div>
+      </div>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-severity-tag" id="modal-severity-tag">
+        <svg aria-hidden="true" width="12" height="12"><use href="assets/icons.svg#icon-alert"/></svg>
+        CRÍTICO
+      </div>
+
+      <div class="modal-ai-intro">
+        <span class="modal-ai-dot"></span>
+        Análise em linguagem simples
+      </div>
+
+      <p class="modal-explanation" id="modal-explanation">
+        Carregando explicação...
+      </p>
+
+      <p class="modal-steps-title">Passo a passo para corrigir:</p>
+      <div class="modal-steps" id="modal-steps"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     APLICAÇÃO PRINCIPAL
+     ════════════════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- ── HEADER ──────────────────────────────────────────── -->
+  <header class="site-header">
+    <a href="#" class="logo" aria-label="SecureWatch - Início">
+      <div class="logo-icon" aria-hidden="true">
+        <svg width="20" height="20"><use href="assets/icons.svg#icon-shield"/></svg>
+      </div>
+      <span class="logo-text">SECURE<span>WATCH</span></span>
+    </a>
+
+    <div class="header-status" aria-label="Status do sistema: online">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>SISTEMA OPERACIONAL</span>
+      <span style="color:var(--border-mid)">·</span>
+      <span id="header-time"></span>
+    </div>
+  </header>
+
+  <!-- ── HERO / SCAN INPUT ────────────────────────────────── -->
+  <section class="scan-hero" aria-labelledby="hero-title">
+    <div class="scan-hero-tag" aria-hidden="true">
+      <svg width="10" height="10"><use href="assets/icons.svg#icon-shield-check"/></svg>
+      Análise de segurança web
+    </div>
+
+    <h1 class="scan-hero-title" id="hero-title">
+      Escaneie seu site.<br>
+      Descubra <em>vulnerabilidades</em> antes dos hackers.
+    </h1>
+
+    <p class="scan-hero-sub">
+      Análise automatizada de HTTPS, headers de segurança, portas abertas e
+      vulnerabilidades conhecidas. Relatório em português, linguagem simples.
+    </p>
+
+    <!-- Formulário de scan -->
+    <div class="scan-input-wrapper">
+      <form id="scan-form" class="scan-form" autocomplete="off" novalidate>
+        <div class="scan-form-icon" aria-hidden="true">
+          <svg width="16" height="16"><use href="assets/icons.svg#icon-globe"/></svg>
+        </div>
+
+        <label for="scan-input" class="sr-only">Domínio para analisar</label>
+        <input
+          type="text"
+          id="scan-input"
+          class="scan-input"
+          placeholder="exemplo.com.br"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          aria-describedby="scan-error"
+        />
+
+        <button type="submit" id="scan-btn" class="scan-btn">
+          <svg aria-hidden="true" width="15" height="15"><use href="assets/icons.svg#icon-scan"/></svg>
+          <span>ANALISAR</span>
+        </button>
+      </form>
+
+      <p id="scan-error" class="scan-error" role="alert"></p>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════
+       RESULTADOS (oculto até o primeiro scan)
+       ════════════════════════════════════════════════════ -->
+  <section id="results-section" aria-label="Resultados da análise">
+
+    <!-- Header dos resultados -->
+    <div class="results-header">
+      <div class="results-target">
+        <div class="results-target-icon" aria-hidden="true">
+          <svg width="20" height="20"><use href="assets/icons.svg#icon-globe"/></svg>
+        </div>
+        <div>
+          <div class="results-target-label">Domínio analisado</div>
+          <div class="results-target-domain" id="results-domain">—</div>
+          <div class="results-meta">
+            <svg width="11" height="11" aria-hidden="true"><use href="assets/icons.svg#icon-clock"/></svg>
+            <span id="results-date">—</span>
+            <span style="color:var(--border-mid)">·</span>
+            <span id="results-server">—</span>
+          </div>
+        </div>
+      </div>
+
+      <button id="new-scan-btn" class="new-scan-btn" aria-label="Iniciar nova análise">
+        <svg width="14" height="14" aria-hidden="true"><use href="assets/icons.svg#icon-scan"/></svg>
+        Nova análise
+      </button>
+    </div>
+
+    <!-- ── SCORE + CARDS ──────────────────────────────────── -->
+    <div class="score-section">
+
+      <!-- Score gauge -->
+      <div class="score-card" aria-label="Score de segurança">
+        <div class="score-gauge-wrap">
+          <svg class="score-gauge-svg" viewBox="0 0 140 140" aria-hidden="true">
+            <circle class="score-gauge-track" cx="70" cy="70" r="60"/>
+            <circle id="score-gauge-bar" class="score-gauge-bar" cx="70" cy="70" r="60"/>
+          </svg>
+          <div class="score-gauge-center">
+            <span class="score-number" id="score-number">0</span>
+            <span class="score-label-small">/ 100</span>
+          </div>
+        </div>
+
+        <span class="score-status-badge" id="score-status-badge">—</span>
+
+        <!-- Mini progress bar dentro do card -->
+        <div class="progress-section" style="width:100%;margin-bottom:0;">
+          <div class="progress-header">
+            <span class="progress-title">Score de Segurança</span>
+            <span class="progress-pct" id="score-progress-pct">0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="score-progress-bar">
+            <div class="progress-fill" id="score-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stat mini-cards: HTTPS, Headers, CMS, Portas -->
+      <div class="score-stats-grid">
+
+        <!-- HTTPS -->
+        <div class="stat-mini-card" id="stat-https">
+          <div class="stat-mini-header">
+            <div class="stat-mini-icon sev-info" aria-hidden="true">
+              <svg><use href="assets/icons.svg#icon-lock"/></svg>
+            </div>
+            <span class="stat-mini-status" id="stat-https-status">—</span>
+          </div>
+          <div>
+            <div class="stat-mini-label">HTTPS / TLS</div>
+            <div class="stat-mini-value" id="stat-https-value">—</div>
+          </div>
+        </div>
+
+        <!-- Security Headers -->
+        <div class="stat-mini-card" id="stat-headers">
+          <div class="stat-mini-header">
+            <div class="stat-mini-icon sev-info" aria-hidden="true">
+              <svg><use href="assets/icons.svg#icon-shield"/></svg>
+            </div>
+            <span class="stat-mini-status" id="stat-headers-status">—</span>
+          </div>
+          <div>
+            <div class="stat-mini-label">Security Headers</div>
+            <div class="stat-mini-value" id="stat-headers-value">—</div>
+          </div>
+        </div>
+
+        <!-- CMS -->
+        <div class="stat-mini-card" id="stat-cms">
+          <div class="stat-mini-header">
+            <div class="stat-mini-icon sev-info" aria-hidden="true">
+              <svg><use href="assets/icons.svg#icon-cpu"/></svg>
+            </div>
+            <span class="stat-mini-status" id="stat-cms-status">—</span>
+          </div>
+          <div>
+            <div class="stat-mini-label">CMS Detectado</div>
+            <div class="stat-mini-value" id="stat-cms-value">—</div>
+          </div>
+        </div>
+
+        <!-- Portas -->
+        <div class="stat-mini-card" id="stat-ports">
+          <div class="stat-mini-header">
+            <div class="stat-mini-icon sev-info" aria-hidden="true">
+              <svg><use href="assets/icons.svg#icon-server"/></svg>
+            </div>
+            <span class="stat-mini-status" id="stat-ports-status">—</span>
+          </div>
+          <div>
+            <div class="stat-mini-label">Portas Abertas</div>
+            <div class="stat-mini-value" id="stat-ports-value">—</div>
+          </div>
+        </div>
+
+      </div><!-- /.score-stats-grid -->
+    </div><!-- /.score-section -->
+
+    <!-- ── VULNERABILIDADES ─────────────────────────────────── -->
+    <div class="vuln-section" id="vuln-section" aria-labelledby="vuln-section-title">
+
+      <div class="section-header">
+        <h2 class="section-title" id="vuln-section-title">
+          <svg aria-hidden="true"><use href="assets/icons.svg#icon-alert"/></svg>
+          Vulnerabilidades
+        </h2>
+        <span class="section-count" id="vuln-section-count" aria-live="polite">0 encontradas</span>
+      </div>
+
+      <!-- Filtros por severidade -->
+      <div class="filter-tabs" role="tablist" aria-label="Filtrar por severidade">
+        <button class="filter-tab active" data-filter="all" role="tab" aria-selected="true">
+          <span class="filter-dot" style="background:var(--text-dim)"></span>
+          Todas
+          <span class="filter-count">0</span>
+        </button>
+        <button class="filter-tab" data-filter="critical" role="tab" aria-selected="false">
+          <span class="filter-dot" style="background:var(--red)"></span>
+          Crítico
+          <span class="filter-count">0</span>
+        </button>
+        <button class="filter-tab" data-filter="high" role="tab" aria-selected="false">
+          <span class="filter-dot" style="background:var(--amber)"></span>
+          Alto
+          <span class="filter-count">0</span>
+        </button>
+        <button class="filter-tab" data-filter="medium" role="tab" aria-selected="false">
+          <span class="filter-dot" style="background:var(--cyan)"></span>
+          Médio
+          <span class="filter-count">0</span>
+        </button>
+        <button class="filter-tab" data-filter="low" role="tab" aria-selected="false">
+          <span class="filter-dot" style="background:var(--green)"></span>
+          Baixo
+          <span class="filter-count">0</span>
+        </button>
+      </div>
+
+      <!-- Lista de vulns (preenchida via JS) -->
+      <div class="vuln-list" id="vuln-list" role="list" aria-live="polite"></div>
+
+    </div><!-- /.vuln-section -->
+
+  </section><!-- /#results-section -->
+
+  <!-- ════════════════════════════════════════════════════
+       HISTÓRICO DE ANÁLISES
+       ════════════════════════════════════════════════════ -->
+  <section id="history-section" aria-labelledby="history-title">
+    <div class="section-header">
+      <h2 class="section-title" id="history-title">
+        <svg aria-hidden="true"><use href="assets/icons.svg#icon-clock"/></svg>
+        Histórico de Análises
+      </h2>
+    </div>
+
+    <div class="history-list" id="history-list" aria-live="polite"></div>
+  </section>
+
+</div><!-- /#app -->
+
+<!-- ── RELÓGIO DO HEADER ──────────────────────────────────── -->
+<script>
+  (function updateClock() {
+    const el = document.getElementById('header-time');
+    if (el) {
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    setTimeout(updateClock, 1000);
+  })();
+</script>
+
+<!-- Scripts (ordem importa: fakeScanner → ui → app) -->
+<script src="js/fakeScanner.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
